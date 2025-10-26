@@ -260,7 +260,8 @@ export class DashboardComponent implements OnInit {
             userName: issue.userName,
             issueTitle: issue.issueTitle,
             issueDescription: issue.issueDescription,
-            response: JSON.stringify(response)
+            response: JSON.stringify(response),
+            threadID: issue.threadID
           }
         });
       },

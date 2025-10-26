@@ -48,7 +48,7 @@ if groq_api_key:
 else:
     raise ValueError("GROQ_API_KEY environment variable is not set")
 
-llm = ChatGroq(model="qwen/qwen3-32b", temperature=0)
+llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
 
 # Schema for structured output to use as routing logic
 class Route(BaseModel):
@@ -183,7 +183,7 @@ class RouteQuery(BaseModel):
     )
 
 # LLM with function call
-llm = ChatGroq(model="qwen/qwen3-32b", temperature=0)
+llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
 structured_llm_router = llm.with_structured_output(RouteQuery)
 
 # Prompt
@@ -214,7 +214,7 @@ class GradeDocuments(BaseModel):
 
 
 ## LLM with function call
-grader_llm = ChatGroq(model="qwen/qwen3-32b", temperature=0)
+grader_llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
 structured_llm_grader = grader_llm.with_structured_output(GradeDocuments)
 
 # Prompt
@@ -261,7 +261,7 @@ class GradeHallucination(BaseModel):
     )
 
 # LLM with function call
-llm = ChatGroq(model="qwen/qwen3-32b", temperature=0)
+llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
 structured_llm_grader = llm.with_structured_output(GradeHallucination)
 
 # Prompt
@@ -289,7 +289,7 @@ class GradeAnswer(BaseModel):
     )
 
 # LLM with function call
-answer_prompt_llm = ChatGroq(model="qwen/qwen3-32b", temperature=0)
+answer_prompt_llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
 structured_llm_grader = answer_prompt_llm.with_structured_output(GradeAnswer)
 
 # Prompt
@@ -308,7 +308,7 @@ answer_grader = answer_prompt | structured_llm_grader
 ## Question Re-writer
 
 # LLM
-question_rewriter_llm = ChatGroq(model="qwen/qwen3-32b", temperature=0)
+question_rewriter_llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
 
 # prompt
 system = """You a question re-writer that converts an input question to a better version that is optimized \n

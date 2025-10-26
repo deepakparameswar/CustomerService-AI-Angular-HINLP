@@ -54,18 +54,18 @@ import {TitleCaseFromUnderscorePipe} from '../../pipes/title-case-from-underscor
                 <div class="sop-section">
                   <h4>Standard Operating Procedure</h4>
                   <div class="sop-steps">
-                    <div class="sop-step {{getStatusLabel(entry.value.status)}}" *ngFor="let entry of sopMap | keyvalue: sortByOrder">
+                    <div class="sop-step {{getStatusLabel(entry.status)}}" *ngFor="let entry of getToolsDetails(); let i=index">
                       <div class="step-header">
-                        <span class="step-number">{{entry.value.order}}</span>
-                        <span class="step-title">{{ entry.value.tool_name | titleCaseFromUnderscore }}</span>
-                        <span class="step-status" *ngIf="entry.value.status=='pending_approval'">⏳ Pending Approval</span>
-                        <span class="step-status" *ngIf="entry.value.status=='waiting'">⏸ Waiting</span>
-                        <span class="step-status" *ngIf="entry.value.status=='completed'">✓ Completed</span>
+                        <span class="step-number">{{i+1}}</span>
+                        <span class="step-title">{{ entry.tool_name | titleCaseFromUnderscore }}</span>
+                        <span class="step-status" *ngIf="entry.status=='pending_approval'">⏳ Pending Approval</span>
+                        <span class="step-status" *ngIf="entry.status=='waiting'">⏸ Waiting</span>
+                        <span class="step-status" *ngIf="entry.status=='completed'">✓ Completed</span>
                       </div>
-                      <div class="step-details">{{entry.value.agent_reasoning}}</div>
-                      <div class="approval-actions" *ngIf="entry.value.status=='pending_approval'">
-                        <button class="approve-btn" (click)="actionStep(entry.value.execution_id, true)">✓ Approve</button>
-                        <button class="reject-btn" (click)="actionStep(entry.value.execution_id, false)">✗ Reject</button>
+                      <div class="step-details">Planning to call {{entry.tool_name | titleCaseFromUnderscore}} with arguments : {{entry.tool_arguments}}</div>
+                      <div class="approval-actions" *ngIf="entry.status=='pending_approval'">
+                        <button class="approve-btn" (click)="actionStep(entry, true)">✓ Approve</button>
+                        <button class="reject-btn" (click)="actionStep(entry, false)">✗ Reject</button>
                       </div>
                     </div>
                   </div>
@@ -559,7 +559,7 @@ export class ResolveComponent implements OnInit {
   selectedIssue: Issue | null = null;
   apiResponse: any = null;
   response: any = null;
-  sopMap:Map<string, any> = new Map<string, any>();
+  sopMap:Map<string, [any]> = new Map<string, [any]>();
 
   constructor(private http: HttpClient, private router: Router, private route: ActivatedRoute) {}
 
@@ -570,7 +570,8 @@ export class ResolveComponent implements OnInit {
           userID: params['userID'],
           userName: params['userName'],
           issueTitle: params['issueTitle'],
-          issueDescription: params['issueDescription']
+          issueDescription: params['issueDescription'],
+          threadID: params['threadID']
         };
         if (params['response']) {
           this.response = JSON.parse(params['response']);
@@ -585,16 +586,19 @@ export class ResolveComponent implements OnInit {
       console.error('No issue selected');
       return;
     }
+
+    let threadID = this.selectedIssue.threadID;
     
     this.http.post('http://localhost:8000/process-sopquery', {
-      query: `${this.response.response.generation}. userID is ${this.selectedIssue.userID}`
+      operating_procedure: this.response.response.generation,
+      userID: this.selectedIssue.userID,
+      threadID: threadID
     }).subscribe({
       next: (response: any) => {
         console.log('API Response:', response);
-        this.apiResponse = response;
-        let nextAction = response.response;
-        nextAction.order = 1;
-        this.sopMap.set(response.response.execution_id, response.response);
+        this.apiResponse = response.response;
+        this.apiResponse["status"] = "pending_approval";
+        this.sopMap.set(threadID, [this.apiResponse]);
         console.log('SOP Map:', this.sopMap);
       },
       error: (error) => {
@@ -603,31 +607,37 @@ export class ResolveComponent implements OnInit {
     });
   }
 
-  actionStep(executionId:any,action: boolean): void {
+  actionStep(entry:any, action: boolean): void {
+    if (!this.selectedIssue) {
+      console.error('No issue selected');
+      return;
+    }
+
+    let threadID = this.selectedIssue.threadID;
+
+    let executionObjs = this.sopMap.get(threadID);
+
+    console.log(`executionObjs: ${executionObjs}`)
+
     console.log(`action ${action}`);
-    console.log(`executionId ${executionId}`);
-    let executionObj = this.sopMap.get(executionId);
-    if(executionObj) {
-      executionObj.status = 'waiting';
+    console.log(`executionId ${threadID}`);
+    console.log(`entry: ${entry}`)
+
+    if(entry) {
+      entry.status = 'waiting';
     }
     let body = {
-      execution_id: executionId,
+      threadID: threadID,
       approved: action
     }
     this.http.post('http://localhost:8000/executions/approve', body).subscribe({
       next: (response: any) => {
         console.log('API Response:', response);
         this.apiResponse = response;
-        let nextAction = {
-          "execution_id": response.execution_id,
-          "status": "pending_approval",
-          "tool_name": response.tool_name,
-          "requires_approval": true,
-          "agent_reasoning": response.agent_reasoning,
-          "order": executionObj.order+1
-        }
-        this.sopMap.set(response.execution_id, nextAction);
-        executionObj.status = 'completed';
+        this.apiResponse["status"] = "pending_approval";
+        this.apiResponse["requires_approval"] = true;
+        executionObjs?.push(this.apiResponse)
+        entry.status = 'completed';
         console.log('SOP Map After Approval:', this.sopMap);
       },
       error: (error) => {
@@ -657,10 +667,13 @@ export class ResolveComponent implements OnInit {
     }
   }
 
-  sortByOrder = (a: any, b: any): number => {
-    console.log("sortByOrder a: >>>> ",a);
-    console.log("sortByOrder b: >>>> ",b);
-    return a.value.order - b.value.order;
-  };
+  getToolsDetails() {
+    let items;
+    if(this.selectedIssue && this.selectedIssue.threadID) {
+      items = this.sopMap.get(this.selectedIssue.threadID)
+      console.log("getToolsDetails items >>>>>> ",items)
+    }
+    return items;
+  }
 
 }

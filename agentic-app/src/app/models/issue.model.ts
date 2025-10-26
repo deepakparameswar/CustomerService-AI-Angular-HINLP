@@ -3,4 +3,5 @@ export interface Issue {
   userName: string;
   issueDescription: string;
   issueTitle: string;
+  threadID: string;
 }
